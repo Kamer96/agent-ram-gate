@@ -1,6 +1,11 @@
 name: Publish to PyPI
 on:
   workflow_dispatch:
+    inputs:
+      tag:
+        description: Existing release tag matching the tested main branch
+        required: true
+        type: string
   push:
     tags: ["v*"]
 
@@ -12,13 +17,16 @@ jobs:
     uses: ./.github/workflows/ci.yml
 
   build:
-    if: github.ref_type == 'tag' && startsWith(github.ref_name, 'v')
+    if: github.event_name == 'push' || github.ref == 'refs/heads/main'
     needs: tests
     runs-on: ubuntu-latest
+    env:
+      RELEASE_TAG: ${{ inputs.tag || github.ref_name }}
     steps:
       - uses: actions/checkout@v4
         with:
           persist-credentials: false
+          fetch-depth: 0
       - uses: actions/setup-python@v5
         with:
           python-version: "3.13"
@@ -27,16 +35,17 @@ jobs:
           python - <<'PY'
           import os, pathlib, tomllib
           meta = tomllib.loads(pathlib.Path("pyproject.toml").read_text())
-          if os.environ["GITHUB_REF_NAME"] != "v" + meta["project"]["version"]:
+          if os.environ["RELEASE_TAG"] != "v" + meta["project"]["version"]:
               raise SystemExit("Tag does not match project version")
           PY
+          git diff --exit-code "refs/tags/$RELEASE_TAG" HEAD -- . ':(exclude).github/workflows'
       - name: Build and verify distributions
         run: |
           python -m pip install build twine
           python -m build
           python -m twine check --strict dist/*
           python -m pip install --no-deps dist/*.whl
-          python -c "import agent_ram_gate as g, os; assert 'v' + g.__version__ == os.environ['GITHUB_REF_NAME']"
+          python -c "import agent_ram_gate as g, os; assert 'v' + g.__version__ == os.environ['RELEASE_TAG']"
       - uses: actions/upload-artifact@v4
         with:
           name: distributions
