@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.1.1
+
+- Fixed macOS memory reporting when `vm_stat` includes extra spaces or tabs.
+  Added regression coverage for 16 KiB pages (PR #11, @atom2558).
+
 ## 0.1.0
 
 - Added local memory admission with ramp-up reservations, FIFO backfill,
