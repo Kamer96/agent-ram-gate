@@ -4,7 +4,7 @@ from .gate import RamGate, acquire, gate, release
 from .memory import MemorySnapshot
 from .models import AdmissionDecision, GateConfig, Profile
 
-__version__ = "0.1.0"
+__version__ = "0.1.1"
 
 __all__ = [
     "RamGate",

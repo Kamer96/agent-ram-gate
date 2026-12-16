@@ -44,7 +44,7 @@ def test_status_explain_and_version(cli):
     assert report["reserved_gb"] == 0
     assert "FIFO queue" in cli("explain").stdout
     assert "decision" in json.loads(cli("explain", "--json").stdout)
-    assert cli("version").stdout.strip() == __version__ == "0.1.0"
+    assert cli("version").stdout.strip() == __version__ == "0.1.1"
 
 
 def test_check_denial_has_retry_advice_and_no_side_effects(cli, tmp_path):
