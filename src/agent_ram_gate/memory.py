@@ -200,11 +200,12 @@ def parse_vm_stat(text: str) -> int:
     """Estimate reclaimable bytes using the page size reported by macOS."""
     import re
 
-    match = re.search(r"page size of (\d+) bytes", text)
+    match = re.search(r"page size of[ \t]+(\d+)[ \t]+bytes", text)
     if not match or int(match[1]) <= 0:
         raise ValueError("Missing vm_stat page size")
     pages = {
-        key: int(count) for key, count in re.findall(r"^Pages (\w+):\s*(\d+)", text, re.MULTILINE)
+        key: int(count)
+        for key, count in re.findall(r"^[ \t]*Pages (\w+):[ \t]*(\d+)", text, re.MULTILINE)
     }
     if "free" not in pages or "inactive" not in pages:
         raise ValueError("Missing vm_stat page counts")

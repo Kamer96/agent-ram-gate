@@ -145,6 +145,16 @@ def test_cgroup_missing_current_fails_closed(linux):
         linux.snapshot()
 
 
+def test_macos_16k_pages_with_variable_spacing():
+    stats = """Mach Virtual Memory Statistics: (page size of  16384  bytes)
+    Pages free:\t65536.
+    Pages active:     8192.
+    Pages inactive:   24576.
+    Pages speculative:\t8192.
+    """
+    assert memory.parse_vm_stat(stats) == GIB + GIB // 2
+
+
 def test_macos_page_sizes_and_invalid_output():
     assert memory.parse_vm_stat(VM_STAT) == GIB
     assert memory.parse_vm_stat(VM_STAT.replace("16384 bytes", "4096 bytes")) == GIB // 4
