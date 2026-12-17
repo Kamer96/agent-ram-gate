@@ -73,6 +73,48 @@ Override estimates or ceilings per command (`--est-gb`, `--max-used-gb`), via en
 
 ---
 
+## Run light tests and a heavier build in CI
+
+On one CI runner, give both workers the same temporary `AGENT_RAM_GATE_DIR`.
+This Python example uses synthetic commands with estimates in GiB. Replace
+the commands and estimates together for your jobs.
+
+```python
+import os
+import subprocess
+import sys
+from concurrent.futures import ThreadPoolExecutor
+from tempfile import TemporaryDirectory
+
+with TemporaryDirectory() as state:
+    env = dict(os.environ, AGENT_RAM_GATE_DIR=state)
+
+    def gate(*args, check=True):
+        return subprocess.run(["agent-ram-gate", *args], env=env, check=check)
+
+    def worker(label, estimate, code):
+        size = ["--est-gb", estimate]
+        result = gate("check", *size, "--quiet", check=False)
+        if result.returncode == 2:
+            gate("explain", *size)
+        else:
+            result.check_returncode()
+        gate("run", *size, "--label", label, "--timeout", "60", "--", sys.executable, "-c", code)
+
+    with ThreadPoolExecutor(max_workers=2) as pool:
+        tests = pool.submit(worker, "tests", "0.05", "assert sum([1, 2]) == 3")
+        build = pool.submit(worker, "build", "0.5", "compile('x = 1', 'demo', 'exec')")
+        tests.result()
+        build.result()
+```
+
+A `check` exit code of `2` triggers `explain` so the CI log shows reservations
+and queue order. Even a successful check reserves nothing. Both workers use
+`run` to acquire a slot, waiting up to 60 seconds. A timeout or failed command
+fails the CI step.
+
+---
+
 ## Hook Integration (Claude Code, OpenAI Codex CLI, Cursor & Windsurf)
 
 Generate ready-to-paste hook snippets or launch wrappers:
