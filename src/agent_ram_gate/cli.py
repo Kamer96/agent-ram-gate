@@ -43,7 +43,7 @@ def _parser() -> argparse.ArgumentParser:
             sub.add_argument(
                 "--dry-run", action="store_true", help="preview without writes or launch"
             )
-        if name not in {"version", "benchmark", "hook", "run"}:
+        if name not in {"version", "hook", "run"}:
             sub.add_argument("--json", action="store_true", help="emit machine-readable JSON")
         if name in {"check", "status", "explain", "run", "acquire", "hook"}:
             sub.add_argument("--profile", default="cli_agent")
@@ -273,17 +273,30 @@ def _dispatch(args: argparse.Namespace) -> int:
         print(example if args.wrapper else json.dumps(example, indent=2))
         return 0
     if action == "benchmark":
-        from .benchmark import format_markdown, run_benchmark
+        from .benchmark import format_json, format_markdown, run_benchmark
 
         if args.dry_run:
-            print(
-                f"Two waves of {args.workers} workers, {args.workers * args.alloc_mb} MiB per wave"
-            )
+            if args.json:
+                _json(
+                    {
+                        "dry_run": True,
+                        "workers": args.workers,
+                        "alloc_mb": args.alloc_mb,
+                        "total_mb": args.workers * args.alloc_mb,
+                        "hold_sec": args.hold_sec,
+                        "cap_offset_mb": args.cap_offset_mb,
+                    }
+                )
+            else:
+                print(
+                    f"Two waves of {args.workers} workers,"
+                    f" {args.workers * args.alloc_mb} MiB per wave"
+                )
             return 0
         results = run_benchmark(
             args.workers, args.alloc_mb, args.hold_sec, args.cap_offset_mb, args.svg
         )
-        print(format_markdown(results))
+        print(format_json(results) if args.json else format_markdown(results))
         return 0
 
     engine = RamGate(GateConfig.load(max_used_gb=getattr(args, "max_used_gb", None)))

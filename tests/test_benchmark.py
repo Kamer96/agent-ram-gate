@@ -1,5 +1,6 @@
 """Kamer96 | pytest tests/test_benchmark.py | Small isolated child processes and SVG."""
 
+import json
 import xml.etree.ElementTree as ET
 from types import SimpleNamespace
 
@@ -7,6 +8,7 @@ import pytest
 
 from agent_ram_gate import benchmark
 from agent_ram_gate.memory import MemorySnapshot, get_backend
+from agent_ram_gate.models import BenchmarkResult
 
 
 @pytest.mark.parametrize(
@@ -73,6 +75,20 @@ def test_real_allocation_waves_and_reports(tmp_path, monkeypatch):
     assert "| agent-ram-gate | 4 | 0 | 3/3 |" in report
     assert "P95 wait" in report
 
+    payload = json.loads(
+        benchmark.format_json(results),
+        parse_constant=lambda bad: (_ for _ in ()).throw(ValueError(bad)),
+    )
+    assert payload["workers"] == 3
+    assert payload["alloc_mb"] == 2
+    assert payload["cap_offset_mb"] == 4
+    assert [row["name"] for row in payload["results"]] == ["Ungated stampede", "agent-ram-gate"]
+    assert payload["results"][0]["peak_mb"] == 6
+    assert payload["results"][0]["breaches"] == 1
+    assert payload["results"][1]["peak_mb"] == 4
+    assert payload["results"][1]["breaches"] == 0
+    assert payload["results"][1]["p95_wait_sec"] > 0
+
     root = ET.parse(output).getroot()
     assert root.tag == "{http://www.w3.org/2000/svg}svg"
     assert root.attrib["role"] == "img"
@@ -91,3 +107,22 @@ def test_worker_failure_aborts_and_preserves_output(tmp_path, monkeypatch):
         benchmark.run_benchmark(workers=1, alloc_mb=1, hold_sec=0.01, svg=output)
     assert output.read_text(encoding="utf-8") == "original"
     assert not list(tmp_path.glob(".ram-bench-*"))
+
+
+def test_format_json_rejects_nan():
+    bad = BenchmarkResult(
+        name="agent-ram-gate",
+        workers=1,
+        alloc_mb=1,
+        hold_sec=0.1,
+        cap_offset_mb=1,
+        peak_mb=1,
+        breaches=0,
+        completed=1,
+        p50_wait_sec=0.0,
+        p95_wait_sec=float("nan"),
+        throughput=1.0,
+        elapsed_sec=0.1,
+    )
+    with pytest.raises(ValueError):
+        benchmark.format_json([bad])

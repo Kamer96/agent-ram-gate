@@ -7,6 +7,7 @@ Only acknowledged, simultaneously held payload bytes count toward the peak.
 
 from __future__ import annotations
 
+import json
 import math
 import subprocess
 import sys
@@ -14,6 +15,7 @@ import threading
 import time
 from concurrent.futures import ThreadPoolExecutor
 from contextlib import contextmanager, nullcontext
+from dataclasses import asdict
 from pathlib import Path
 from tempfile import NamedTemporaryFile, TemporaryDirectory
 from xml.sax.saxutils import escape
@@ -195,6 +197,21 @@ def format_markdown(results: list[BenchmarkResult]) -> str:
         ]
     )
     return "\n".join(lines)
+
+
+def format_json(results: list[BenchmarkResult]) -> str:
+    """Serialize benchmark results for CI tracking without allowing NaN."""
+    if not results:
+        raise ValueError("Benchmark produced no results")
+    spec = results[0]
+    payload = {
+        "workers": spec.workers,
+        "alloc_mb": spec.alloc_mb,
+        "hold_sec": spec.hold_sec,
+        "cap_offset_mb": spec.cap_offset_mb,
+        "results": [asdict(row) for row in results],
+    }
+    return json.dumps(payload, allow_nan=False, sort_keys=True)
 
 
 def _chart(results: list[BenchmarkResult]) -> str:
