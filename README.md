@@ -1,6 +1,7 @@
 # agent-ram-gate
 
 [![CI](https://github.com/Kamer96/agent-ram-gate/actions/workflows/ci.yml/badge.svg)](https://github.com/Kamer96/agent-ram-gate/actions/workflows/ci.yml)
+[![PyPI version](https://img.shields.io/pypi/v/agent-ram-gate.svg)](https://pypi.org/project/agent-ram-gate/)
 [![Python 3.10+](https://img.shields.io/badge/python-3.10%2B-blue.svg)](https://www.python.org/downloads/)
 [![License: MIT](https://img.shields.io/badge/License-MIT-green.svg)](LICENSE)
 [![Dependencies: zero](https://img.shields.io/badge/dependencies-zero-brightgreen.svg)](pyproject.toml)
@@ -11,7 +12,7 @@
 
 When 5–10 agents check available RAM at the same millisecond, every single one sees the same free memory, launches simultaneously, and crashes the workstation minutes later once its runtime, MCP servers, or test suite finish allocating. `agent-ram-gate` solves this launch stampede with atomic cross-process memory reservations (`rampup_sec`), FIFO queuing with anti-starvation backfill, automatic dead-PID recovery, and a `<50 ms` non-blocking `check` command built specifically for `PreToolUse` hooks.
 
-![Peak concurrent payload with and without agent-ram-gate](docs/benchmark.svg)
+![Peak concurrent payload with and without agent-ram-gate](https://raw.githubusercontent.com/Kamer96/agent-ram-gate/main/docs/benchmark.svg)
 
 ---
 
@@ -41,6 +42,7 @@ Inspect live host memory pressure and queue state:
 agent-ram-gate status
 agent-ram-gate explain
 agent-ram-gate status --json
+agent-ram-gate status --format prometheus
 ```
 
 Run a memory-heavy agent or build command through the FIFO admission gate:
@@ -157,6 +159,7 @@ Verify admission control on your own machine with bounded, safe allocations:
 
 ```bash
 agent-ram-gate benchmark --workers 6 --alloc-mb 48 --hold-sec 0.4 --cap-offset-mb 120 --svg docs/benchmark.svg
+agent-ram-gate benchmark --json
 ```
 
 The benchmark spawns isolated child processes that fault real memory pages in two matched waves:

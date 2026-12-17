@@ -1,5 +1,17 @@
 # Changelog
 
+## 0.2.0
+
+- Added Prometheus / OpenMetrics text exposition (`agent-ram-gate status --format prometheus`)
+  emitting host memory, effective reserved memory, cap, active slots, and FIFO queue gauges
+  (PR #12, @techkayacodes).
+- Added machine-readable JSON output (`agent-ram-gate benchmark --json` and `--dry-run --json`)
+  with strict `allow_nan=False` serialization for CI regression tracking (PR #13, @atom2558).
+- Extended `agent-ram-gate hook` to support `cursor` and `windsurf` clients alongside `claude-code`
+  and `codex` (PR #14, @atom2558).
+- Updated `README.md` with live PyPI badge, Prometheus/JSON CLI examples, and absolute chart URL
+  rendering on PyPI.
+
 ## 0.1.2
 
 - Added `--subagents`, `--all-tools`, and validated `--matcher` options to
