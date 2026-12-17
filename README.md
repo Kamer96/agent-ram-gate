@@ -71,6 +71,14 @@ agent-ram-gate check --profile cli_agent --quiet
 
 Override estimates or ceilings per command (`--est-gb`, `--max-used-gb`), via environment (`AGENT_RAM_GATE_CAP_GB`, `AGENT_RAM_GATE_DIR`), or via `~/.agent-ram-gate/config.json`.
 
+The optional `config.json` is described by [the JSON Schema](docs/config.schema.json).
+Built-in profiles accept partial overrides; new profiles require all three fields.
+Estimates, caps, leases and poll/lock/heartbeat intervals must be finite and positive;
+ramp-up and wait-boost intervals may be zero. Profile names must be printable and
+1–128 characters (printability is additionally checked by the Python loader).
+Unknown keys and invalid file values are rejected, even when a cap override is supplied.
+For valid configurations the cap precedence remains CLI, environment, file, automatic.
+
 ---
 
 ## Hook Integration (Claude Code, OpenAI Codex CLI, Cursor & Windsurf)
