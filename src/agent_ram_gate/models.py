@@ -89,18 +89,44 @@ class GateConfig:
             settings = json.loads((directory / "config.json").read_text(encoding="utf-8-sig"))
         except FileNotFoundError:
             settings = {}
-        if not isinstance(settings, dict) or "state_dir" in settings:
-            raise ValueError("invalid config.json, set AGENT_RAM_GATE_DIR for the directory")
+        except (json.JSONDecodeError, UnicodeError) as exc:
+            raise ValueError("config.json must contain valid UTF-8 JSON") from exc
+        if not isinstance(settings, dict):
+            raise ValueError("config.json must be a JSON object")
+        if "state_dir" in settings:
+            raise ValueError("config.json.state_dir is not supported; set AGENT_RAM_GATE_DIR")
+        allowed = {
+            "max_used_gb",
+            "max_wait_boost_sec",
+            "poll_interval_sec",
+            "lock_timeout_sec",
+            "heartbeat_sec",
+            "profiles",
+        }
+        if settings.keys() - allowed:
+            raise ValueError("config.json contains an unknown setting")
         profiles = DEFAULT_PROFILES.copy()
         custom = settings.pop("profiles", {})
         if not isinstance(custom, dict):
-            raise ValueError("profiles must be a JSON object")
+            raise ValueError("config.json.profiles must be a JSON object")
+        fields = {"est_gb", "rampup_sec", "max_lease_sec"}
         for key, values in custom.items():
+            validate_label(key)
             if not isinstance(values, dict):
-                raise ValueError("each profile must be a JSON object")
+                raise ValueError("config.json.profiles entries must be JSON objects")
+            if values.keys() - fields:
+                raise ValueError("config.json.profiles contains an unknown profile field")
+            if key not in profiles and fields - values.keys():
+                raise ValueError("custom profiles require est_gb, rampup_sec and max_lease_sec")
+            for field_name, value in values.items():
+                number(value, f"config.json.profiles.{field_name}", zero=field_name == "rampup_sec")
             profiles[key] = (
                 replace(profiles[key], **values) if key in profiles else Profile(**values)
             )
+        for key, value in settings.items():
+            if key == "max_used_gb" and value is None:
+                continue
+            number(value, f"config.json.{key}", zero=key == "max_wait_boost_sec")
         if max_used_gb is not None:
             settings["max_used_gb"] = max_used_gb
         elif "AGENT_RAM_GATE_CAP_GB" in os.environ:
