@@ -1,0 +1,102 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Agent RAM Gate configuration",
+  "type": "object",
+  "additionalProperties": false,
+  "properties": {
+    "max_used_gb": {
+      "anyOf": [
+        {
+          "type": "number",
+          "exclusiveMinimum": 0
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "max_wait_boost_sec": {
+      "type": "number",
+      "minimum": 0
+    },
+    "poll_interval_sec": {
+      "type": "number",
+      "exclusiveMinimum": 0
+    },
+    "lock_timeout_sec": {
+      "type": "number",
+      "exclusiveMinimum": 0
+    },
+    "heartbeat_sec": {
+      "type": "number",
+      "exclusiveMinimum": 0
+    },
+    "profiles": {
+      "type": "object",
+      "propertyNames": {
+        "minLength": 1,
+        "maxLength": 128
+      },
+      "properties": {
+        "light_subagent": {
+          "$ref": "#/$defs/profileOverride"
+        },
+        "browser_agent": {
+          "$ref": "#/$defs/profileOverride"
+        },
+        "cli_agent": {
+          "$ref": "#/$defs/profileOverride"
+        },
+        "heavy_cmd": {
+          "$ref": "#/$defs/profileOverride"
+        }
+      },
+      "additionalProperties": {
+        "$ref": "#/$defs/customProfile"
+      }
+    }
+  },
+  "$defs": {
+    "profileOverride": {
+      "type": "object",
+      "properties": {
+        "est_gb": {
+          "type": "number",
+          "exclusiveMinimum": 0
+        },
+        "rampup_sec": {
+          "type": "number",
+          "minimum": 0
+        },
+        "max_lease_sec": {
+          "type": "number",
+          "exclusiveMinimum": 0
+        }
+      },
+      "additionalProperties": false
+    },
+    "customProfile": {
+      "type": "object",
+      "properties": {
+        "est_gb": {
+          "type": "number",
+          "exclusiveMinimum": 0
+        },
+        "rampup_sec": {
+          "type": "number",
+          "minimum": 0
+        },
+        "max_lease_sec": {
+          "type": "number",
+          "exclusiveMinimum": 0
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "est_gb",
+        "rampup_sec",
+        "max_lease_sec"
+      ]
+    }
+  }
+}
