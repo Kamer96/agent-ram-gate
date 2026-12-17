@@ -60,6 +60,12 @@ def _parser() -> argparse.ArgumentParser:
                 default=300,
                 help="maximum queue wait in seconds, 0 for one attempt",
             )
+        if name == "status":
+            sub.add_argument(
+                "--format",
+                choices=["text", "json", "prometheus"],
+                help="output format (text, json, or prometheus)",
+            )
         if name == "check":
             sub.add_argument(
                 "--quiet", action="store_true", help="silent success, denial on stderr"
@@ -98,6 +104,42 @@ def _parser() -> argparse.ArgumentParser:
 
 def _json(data) -> None:
     print(json.dumps(data, allow_nan=False, sort_keys=True))
+
+
+def _prometheus(report: ExplainReport) -> str:
+    metrics = (
+        (
+            "agent_ram_gate_used_gib",
+            "Current host memory used in GiB.",
+            f"{report.used_gb:g}",
+        ),
+        (
+            "agent_ram_gate_effective_used_gib",
+            "Effective memory used including active ramp-up reservations in GiB.",
+            f"{report.effective_used_gb:g}",
+        ),
+        (
+            "agent_ram_gate_cap_gib",
+            "Configured memory usage cap in GiB.",
+            f"{report.cap_gb:g}",
+        ),
+        (
+            "agent_ram_gate_active_slots",
+            "Number of active memory gate slots.",
+            str(len(report.slots)),
+        ),
+        (
+            "agent_ram_gate_queue_length",
+            "Number of waiters currently in the FIFO queue.",
+            str(len(report.queue)),
+        ),
+    )
+    lines: list[str] = []
+    for name, help_text, value in metrics:
+        lines.append(f"# HELP {name} {help_text}")
+        lines.append(f"# TYPE {name} gauge")
+        lines.append(f"{name} {value}")
+    return "\n".join(lines)
 
 
 def _summary(report: ExplainReport, *, verbose: bool) -> str:
@@ -265,8 +307,13 @@ def _dispatch(args: argparse.Namespace) -> int:
 
     request = {"profile": args.profile, "est_gb": args.est_gb}
     if action in {"status", "explain"}:
+        fmt = getattr(args, "format", None)
+        if args.json and fmt is not None and fmt != "json":
+            raise ValueError(f"--json cannot be combined with --format {fmt}")
         report = engine.explain(**request)
-        if args.json:
+        if fmt == "prometheus":
+            print(_prometheus(report))
+        elif args.json or fmt == "json":
             _json(asdict(report))
         else:
             print(_summary(report, verbose=action == "explain"))

@@ -186,3 +186,60 @@ def test_invalid_config_fails_closed(cli, tmp_path):
     result = cli("check", "--json", expected=2)
     assert not json.loads(result.stdout)["admitted"]
     assert "Traceback" not in result.stderr
+
+
+def _parse_prometheus(text: str) -> tuple[dict[str, str], dict[str, str], dict[str, float]]:
+    helps: dict[str, str] = {}
+    types: dict[str, str] = {}
+    values: dict[str, float] = {}
+    for line in text.splitlines():
+        if not line:
+            continue
+        if line.startswith("# HELP "):
+            _, _, rest = line.partition("# HELP ")
+            name, _, desc = rest.partition(" ")
+            helps[name] = desc
+        elif line.startswith("# TYPE "):
+            _, _, rest = line.partition("# TYPE ")
+            name, _, kind = rest.partition(" ")
+            types[name] = kind
+        else:
+            name, value = line.split(" ", 1)
+            values[name] = float(value)
+    return helps, types, values
+
+
+def test_status_prometheus_format(cli):
+    expected_metrics = {
+        "agent_ram_gate_used_gib",
+        "agent_ram_gate_effective_used_gib",
+        "agent_ram_gate_cap_gib",
+        "agent_ram_gate_active_slots",
+        "agent_ram_gate_queue_length",
+    }
+    raw = cli("status", *SMALL, "--format", "prometheus").stdout
+    helps, types, values = _parse_prometheus(raw)
+    assert set(helps) == expected_metrics
+    assert all(helps[m] for m in expected_metrics)
+    assert types == {m: "gauge" for m in expected_metrics}
+    assert set(values) == expected_metrics
+    assert values["agent_ram_gate_used_gib"] >= 0
+    assert values["agent_ram_gate_effective_used_gib"] >= values["agent_ram_gate_used_gib"]
+    assert values["agent_ram_gate_cap_gib"] == pytest.approx(999999.0)
+    assert values["agent_ram_gate_active_slots"] == 0.0
+    assert values["agent_ram_gate_queue_length"] == 0.0
+
+    slot = json.loads(cli("acquire", *SMALL, "--pid", str(os.getpid()), "--json").stdout)
+    try:
+        _, _, active_values = _parse_prometheus(
+            cli("status", *SMALL, "--format", "prometheus").stdout
+        )
+        assert active_values["agent_ram_gate_active_slots"] == 1.0
+    finally:
+        cli("release", slot["id"], "--json")
+
+    assert "memory" in json.loads(cli("status", "--format", "json").stdout)
+    assert "Active slots" in cli("status", "--format", "text").stdout
+    conflict = cli("status", "--json", "--format", "prometheus", expected=1)
+    assert "cannot be combined" in json.loads(conflict.stdout)["error"]
+    assert "Traceback" not in conflict.stderr
