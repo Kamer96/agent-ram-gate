@@ -8,6 +8,8 @@
 - Fixed the Python API snippet in `README.md` (`slot.slot_id` -> `slot.id`),
   added CI/Python/MIT/zero-dependencies badges, documented hard OS memory limit
   pairing (`systemd-run`, `docker run`), and added a benchmark methodology note.
+- Hardened Windows `state.json` atomic replacement and lock-free read retries
+  (`_State.save`/`_State.read`) against transient `PermissionError` contention.
 - Added `[project.urls]` metadata in `pyproject.toml` and GitHub community
   health files (`CODE_OF_CONDUCT.md`, pull request template, and issue template
   chooser config).

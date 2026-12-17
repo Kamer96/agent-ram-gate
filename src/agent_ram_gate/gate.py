@@ -35,7 +35,7 @@ class _State:
 
     @classmethod
     def read(cls, path: Path) -> _State:
-        for attempt in range(6):
+        for attempt in range(25):
             try:
                 raw = path.read_bytes()
                 break
@@ -43,9 +43,9 @@ class _State:
                 return cls([], [])
             except PermissionError:
                 # Windows can briefly deny opens across an atomic replacement.
-                if os.name != "nt" or attempt == 5:
+                if os.name != "nt" or attempt == 24:
                     raise
-                time.sleep(0.001)
+                time.sleep(min(0.05, 0.004 * (attempt + 1)))
         try:
             data = json.loads(raw)
             if data["version"] != 1 or not all(
@@ -81,15 +81,15 @@ class _State:
             fd = os.open(temp, os.O_CREAT | os.O_EXCL | os.O_WRONLY, 0o600)
             with os.fdopen(fd, "w", encoding="ascii") as stream:
                 json.dump({"version": 1, **asdict(self)}, stream, allow_nan=False)
-            # Windows readers may briefly deny delete sharing during a lock-free check.
-            for attempt in range(6):
+            # Windows readers/AV may briefly deny delete sharing during a lock-free check.
+            for attempt in range(25):
                 try:
                     os.replace(temp, path)
                     break
                 except PermissionError:
-                    if os.name != "nt" or attempt == 5:
+                    if os.name != "nt" or attempt == 24:
                         raise
-                    time.sleep(0.002 * (attempt + 1))
+                    time.sleep(min(0.05, 0.004 * (attempt + 1)))
         finally:
             temp.unlink(missing_ok=True)
 
