@@ -1,0 +1,8 @@
+blank_issues_enabled: true
+contact_links:
+  - name: GitHub Discussions
+    url: https://github.com/Kamer96/agent-ram-gate/discussions
+    about: Ask questions, share hook recipes, or discuss scheduling ideas.
+  - name: Security Policy
+    url: https://github.com/Kamer96/agent-ram-gate/blob/main/SECURITY.md
+    about: Report suspected security vulnerabilities privately instead of opening a public issue.

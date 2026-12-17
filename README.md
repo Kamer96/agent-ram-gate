@@ -1,5 +1,10 @@
 # agent-ram-gate
 
+[![CI](https://github.com/Kamer96/agent-ram-gate/actions/workflows/ci.yml/badge.svg)](https://github.com/Kamer96/agent-ram-gate/actions/workflows/ci.yml)
+[![Python 3.10+](https://img.shields.io/badge/python-3.10%2B-blue.svg)](https://www.python.org/downloads/)
+[![License: MIT](https://img.shields.io/badge/License-MIT-green.svg)](LICENSE)
+[![Dependencies: zero](https://img.shields.io/badge/dependencies-zero-brightgreen.svg)](pyproject.toml)
+
 **Run more AI coding agents on one machine without triggering OOM stampedes.**
 
 `agent-ram-gate` is a zero-dependency, cross-platform **memory admission control** and **anti-thundering-herd FIFO scheduler** for parallel AI coding agents (`Claude Code`, `OpenAI Codex CLI`, local subagent swarms, test runners, and build workers).
@@ -71,18 +76,40 @@ Override estimates or ceilings per command (`--est-gb`, `--max-used-gb`), via en
 Generate ready-to-paste hook snippets or launch wrappers:
 
 ```bash
+# Default PreToolUse hook for Bash
 agent-ram-gate hook claude-code
+
+# Gate Bash + Agent/Task tool calls and SubagentStart launches (Claude Code)
+agent-ram-gate hook claude-code --subagents
+
+# Gate all PreToolUse tools (.*) or a custom validated matcher pattern
+agent-ram-gate hook claude-code --all-tools
+agent-ram-gate hook claude-code --matcher "Bash|Agent|Task"
+
+# Queued CLI launch wrapper
 agent-ram-gate hook codex --wrapper
 ```
 
-Example `PreToolUse` hook for Claude Code (fast `check` prevents multi-minute hook timeouts):
+Example `PreToolUse` + `SubagentStart` hook for Claude Code (`agent-ram-gate hook claude-code --subagents`; fast `check` prevents multi-minute hook timeouts while guarding parallel subagent launches):
 
 ```json
 {
   "hooks": {
     "PreToolUse": [
       {
-        "matcher": "Bash",
+        "matcher": "Agent|Task|Bash",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "agent-ram-gate check --profile cli_agent --quiet",
+            "timeout": 2
+          }
+        ]
+      }
+    ],
+    "SubagentStart": [
+      {
+        "matcher": ".*",
         "hooks": [
           {
             "type": "command",
@@ -117,7 +144,7 @@ if decision.admitted:
     try:
         run_heavy_job()
     finally:
-        ram_gate.release(slot.slot_id)
+        ram_gate.release(slot.id)
 ```
 
 ---
@@ -133,6 +160,8 @@ agent-ram-gate benchmark --workers 6 --alloc-mb 48 --hold-sec 0.4 --cap-offset-m
 The benchmark spawns isolated child processes that fault real memory pages in two matched waves:
 1. **Ungated stampede** — all workers launch together and exceed the synthetic cap.
 2. **`agent-ram-gate`** — workers acquire FIFO reservations and stay within the cap with zero breaches.
+
+> **Benchmark methodology note:** Before running each wave, `agent-ram-gate benchmark` samples live host headroom and freezes that baseline in `MockMemoryBackend` for the gated run so OS page-cache churn and unrelated background processes do not skew the comparison. Every worker still faults real memory pages in an isolated child process, while reservations account for the concurrent worker payloads deterministically against the synthetic cap.
 
 ---
 
@@ -166,10 +195,24 @@ The benchmark spawns isolated child processes that fault real memory pages in tw
 - **macOS memory accounting:** macOS aggressively caches reclaimable memory; `agent-ram-gate` combines `sysctl`, `vm_stat`, and `memory_pressure` where available, though macOS pressure signals remain inherently softer than Linux `cgroups v2`.
 - **Single-host scope:** State is coordinated on a single machine via local atomic lockfiles (not distributed across hosts).
 
+### Pairing with Hard OS Memory Limits
+
+`agent-ram-gate` controls *when* processes launch cooperatively; pair it with OS-level cgroup or container limits when you also need a hard kernel memory ceiling after launch:
+
+```bash
+# Linux (systemd / cgroups v2): queue launch cooperatively, enforce a hard 4 GiB ceiling at the kernel level
+agent-ram-gate run --profile heavy_cmd --timeout 300 -- \
+  systemd-run --user --scope -p MemoryMax=4G -p MemorySwapMax=0 -- pytest -n auto
+
+# Docker: gate container launches with agent-ram-gate while Docker enforces a hard 4 GiB cgroup limit
+agent-ram-gate run --profile cli_agent --timeout 300 -- \
+  docker run --rm --memory=4g --memory-swap=4g my-agent-image
+```
+
 ---
 
 ## Contributing & Security
 
-- Read [CONTRIBUTING.md](CONTRIBUTING.md) and [GOOD_FIRST_ISSUES.md](GOOD_FIRST_ISSUES.md) for scoped first PRs (OS/container backends, client hook adapters, CI wrappers).
+- Read [CONTRIBUTING.md](CONTRIBUTING.md), [CODE_OF_CONDUCT.md](CODE_OF_CONDUCT.md), and [GOOD_FIRST_ISSUES.md](GOOD_FIRST_ISSUES.md) for scoped first PRs (OS/container backends, client hook adapters, CI wrappers).
 - Report security issues privately via [SECURITY.md](SECURITY.md).
 - Licensed under the [MIT License](LICENSE).

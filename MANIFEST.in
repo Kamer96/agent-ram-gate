@@ -1,3 +1,3 @@
-include CHANGELOG.md CONTRIBUTING.md SECURITY.md GOOD_FIRST_ISSUES.md
+include CHANGELOG.md CODE_OF_CONDUCT.md CONTRIBUTING.md SECURITY.md GOOD_FIRST_ISSUES.md
 include docs/benchmark.svg
 recursive-include tests *.py

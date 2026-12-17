@@ -73,6 +73,20 @@ def _parser() -> argparse.ArgumentParser:
         elif name == "hook":
             sub.add_argument("client", choices=["claude-code", "codex"])
             sub.add_argument("--wrapper", action="store_true", help="show a queued launch command")
+            sub.add_argument(
+                "--matcher",
+                help="override PreToolUse tool matcher pattern (default: Bash)",
+            )
+            sub.add_argument(
+                "--subagents",
+                action="store_true",
+                help="gate Agent|Task|Bash and SubagentStart launches (claude-code only)",
+            )
+            sub.add_argument(
+                "--all-tools",
+                action="store_true",
+                help="match all PreToolUse tools (.*)",
+            )
         elif name == "benchmark":
             sub.add_argument("--workers", type=int, default=6)
             sub.add_argument("--alloc-mb", type=int, default=48)
@@ -206,7 +220,14 @@ def _dispatch(args: argparse.Namespace) -> int:
     if action == "hook":
         from .hooks import hook_example
 
-        example = hook_example(args.client, args.profile, wrapper=args.wrapper)
+        example = hook_example(
+            args.client,
+            args.profile,
+            wrapper=args.wrapper,
+            matcher=args.matcher,
+            subagents=args.subagents,
+            all_tools=args.all_tools,
+        )
         print(example if args.wrapper else json.dumps(example, indent=2))
         return 0
     if action == "benchmark":

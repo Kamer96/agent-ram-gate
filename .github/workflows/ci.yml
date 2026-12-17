@@ -40,5 +40,6 @@ jobs:
           agent-ram-gate check --profile cli_agent --est-gb 0.001 --max-used-gb 999999 --json
           agent-ram-gate run --timeout 5 --est-gb 0.001 --max-used-gb 999999 -- python -c "print('ok')"
           agent-ram-gate hook claude-code
+          agent-ram-gate hook claude-code --subagents
           agent-ram-gate hook codex
           agent-ram-gate prune

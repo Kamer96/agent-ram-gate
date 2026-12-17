@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "agent-ram-gate"
-version = "0.1.1"
+version = "0.1.2"
 description = "Cross-platform memory admission control and anti-thundering-herd FIFO scheduling for parallel AI coding agents"
 readme = "README.md"
 requires-python = ">=3.10"
@@ -27,6 +27,12 @@ classifiers = [
   "Topic :: System :: Monitoring",
 ]
 dependencies = []
+
+[project.urls]
+Homepage = "https://github.com/Kamer96/agent-ram-gate"
+Repository = "https://github.com/Kamer96/agent-ram-gate"
+Issues = "https://github.com/Kamer96/agent-ram-gate/issues"
+Changelog = "https://github.com/Kamer96/agent-ram-gate/blob/main/CHANGELOG.md"
 
 [project.optional-dependencies]
 dev = ["pytest", "ruff"]

@@ -44,7 +44,7 @@ def test_status_explain_and_version(cli):
     assert report["reserved_gb"] == 0
     assert "FIFO queue" in cli("explain").stdout
     assert "decision" in json.loads(cli("explain", "--json").stdout)
-    assert cli("version").stdout.strip() == __version__ == "0.1.1"
+    assert cli("version").stdout.strip() == __version__ == "0.1.2"
 
 
 def test_check_denial_has_retry_advice_and_no_side_effects(cli, tmp_path):
@@ -124,6 +124,8 @@ def test_acquire_explain_release_prune(cli, explicit_pid):
 @pytest.mark.parametrize("client, program", [("claude-code", "claude"), ("codex", "codex")])
 def test_hooks_are_nonblocking_and_config_only(cli, client, program, tmp_path):
     data = json.loads(cli("hook", client).stdout)
+    assert data["hooks"]["PreToolUse"][0]["matcher"] == "Bash"
+    assert "SubagentStart" not in data["hooks"]
     hook = data["hooks"]["PreToolUse"][0]["hooks"][0]
     assert hook["type"] == "command" and hook["timeout"] == 2
     assert hook["command"] == "agent-ram-gate check --profile cli_agent --quiet"
@@ -131,6 +133,34 @@ def test_hooks_are_nonblocking_and_config_only(cli, client, program, tmp_path):
     assert wrapper.startswith("agent-ram-gate run ") and wrapper.endswith("-- " + program)
     assert not cli("hook", client, "--profile", "x && echo", expected=1).stdout
     assert not (tmp_path / "config.json").exists()
+
+
+def test_hook_subagents_all_tools_and_matcher_cli(cli):
+    sub = json.loads(cli("hook", "claude-code", "--subagents", "--profile", "heavy_cmd").stdout)
+    assert sub["hooks"]["PreToolUse"][0]["matcher"] == "Agent|Task|Bash"
+    assert sub["hooks"]["SubagentStart"][0]["matcher"] == ".*"
+    expected_cmd = "agent-ram-gate check --profile heavy_cmd --quiet"
+    assert sub["hooks"]["PreToolUse"][0]["hooks"][0]["command"] == expected_cmd
+    assert sub["hooks"]["SubagentStart"][0]["hooks"][0]["command"] == expected_cmd
+
+    all_tools = json.loads(cli("hook", "claude-code", "--all-tools").stdout)
+    assert all_tools["hooks"]["PreToolUse"][0]["matcher"] == ".*"
+    assert "SubagentStart" not in all_tools["hooks"]
+
+    both = json.loads(cli("hook", "claude-code", "--all-tools", "--subagents").stdout)
+    assert both["hooks"]["PreToolUse"][0]["matcher"] == ".*"
+    assert both["hooks"]["SubagentStart"][0]["matcher"] == ".*"
+
+    custom = json.loads(cli("hook", "claude-code", "--matcher", "Bash|Agent|Task").stdout)
+    assert custom["hooks"]["PreToolUse"][0]["matcher"] == "Bash|Agent|Task"
+
+    codex_all = json.loads(cli("hook", "codex", "--all-tools").stdout)
+    assert codex_all["hooks"]["PreToolUse"][0]["matcher"] == ".*"
+
+    assert not cli("hook", "codex", "--subagents", expected=1).stdout
+    assert not cli("hook", "claude-code", "--matcher", "Bash; echo pwn", expected=1).stdout
+    assert not cli("hook", "claude-code", "--all-tools", "--matcher", "Bash", expected=1).stdout
+    assert not cli("hook", "claude-code", "--wrapper", "--subagents", expected=1).stdout
 
 
 def test_benchmark_command_writes_valid_svg(cli, tmp_path):
