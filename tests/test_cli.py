@@ -181,6 +181,59 @@ def test_benchmark_command_writes_valid_svg(cli, tmp_path):
     assert (tmp_path / "example.svg").read_text(encoding="utf-8").startswith("<svg")
 
 
+def test_benchmark_json_output(cli):
+    dry = json.loads(
+        cli(
+            "benchmark",
+            "--workers",
+            "2",
+            "--alloc-mb",
+            "1",
+            "--hold-sec",
+            "0.02",
+            "--cap-offset-mb",
+            "1",
+            "--dry-run",
+            "--json",
+        ).stdout
+    )
+    assert dry == {
+        "alloc_mb": 1,
+        "cap_offset_mb": 1,
+        "dry_run": True,
+        "hold_sec": 0.02,
+        "total_mb": 2,
+        "workers": 2,
+    }
+
+    raw = cli(
+        "benchmark",
+        "--workers",
+        "2",
+        "--alloc-mb",
+        "1",
+        "--hold-sec",
+        "0.02",
+        "--cap-offset-mb",
+        "1",
+        "--json",
+    ).stdout
+    data = json.loads(
+        raw, parse_constant=lambda bad: (_ for _ in ()).throw(ValueError(bad))
+    )
+    assert data["workers"] == 2
+    assert [row["name"] for row in data["results"]] == ["Ungated stampede", "agent-ram-gate"]
+    assert data["results"][0]["peak_mb"] == 2
+    assert data["results"][0]["breaches"] == 1
+    assert data["results"][1]["peak_mb"] == 1
+    assert data["results"][1]["breaches"] == 0
+    assert data["results"][1]["p95_wait_sec"] >= 0
+
+    invalid = cli("benchmark", "--workers", "0", "--json", expected=1)
+    assert "error" in json.loads(invalid.stdout)
+    assert "Traceback" not in invalid.stderr
+
+
 def test_invalid_config_fails_closed(cli, tmp_path):
     (tmp_path / "config.json").write_text('{"profiles":{"new":{"est_gb":4}}}', encoding="utf-8")
     result = cli("check", "--json", expected=2)
