@@ -77,7 +77,7 @@ def _parser() -> argparse.ArgumentParser:
         elif name == "release":
             sub.add_argument("slot_id")
         elif name == "hook":
-            sub.add_argument("client", choices=["claude-code", "codex"])
+            sub.add_argument("client", choices=["claude-code", "codex", "cursor", "windsurf"])
             sub.add_argument("--wrapper", action="store_true", help="show a queued launch command")
             sub.add_argument(
                 "--matcher",
