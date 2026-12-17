@@ -1,4 +1,4 @@
-"""Kamer96 | v0.1.2 | Print-only hook examples for two CLI clients.
+"""Kamer96 | v0.1.2 | Print-only hook examples for four coding clients.
 
 No settings files are changed. Do not interpolate a tool payload into a shell
 command. The admission hint always uses a fixed, validated profile name.
@@ -24,7 +24,12 @@ def hook_example(
     subagents: bool = False,
     all_tools: bool = False,
 ):
-    executables = {"claude-code": "claude", "codex": "codex"}
+    executables = {
+        "claude-code": "claude",
+        "codex": "codex",
+        "cursor": "cursor",
+        "windsurf": "windsurf",
+    }
     if client not in executables:
         raise ValueError("unknown hook client")
     if not isinstance(profile, str) or not _PROFILE_RE.fullmatch(profile):

@@ -5,7 +5,7 @@ import pytest
 from agent_ram_gate.hooks import hook_example
 
 
-@pytest.mark.parametrize("client", ["claude-code", "codex"])
+@pytest.mark.parametrize("client", ["claude-code", "codex", "cursor", "windsurf"])
 def test_default_hook_preserves_bash_matcher(client):
     data = hook_example(client)
     assert list(data["hooks"]) == ["PreToolUse"]
@@ -38,12 +38,24 @@ def test_claude_code_subagents_hook():
     assert pre["hooks"][0] is not sub["hooks"][0]
 
 
-def test_codex_subagents_rejected():
+@pytest.mark.parametrize("client", ["codex", "cursor", "windsurf"])
+def test_non_claude_clients_reject_subagents(client):
     with pytest.raises(ValueError, match="claude-code"):
-        hook_example("codex", subagents=True)
+        hook_example(client, subagents=True)
 
 
-@pytest.mark.parametrize("client", ["claude-code", "codex"])
+@pytest.mark.parametrize(
+    ("client", "program"),
+    [("claude-code", "claude"), ("codex", "codex"), ("cursor", "cursor"), ("windsurf", "windsurf")],
+)
+def test_wrapper_uses_queued_run_contract(client, program):
+    assert (
+        hook_example(client, profile="heavy_cmd", wrapper=True)
+        == f"agent-ram-gate run --profile heavy_cmd --timeout 300 -- {program}"
+    )
+
+
+@pytest.mark.parametrize("client", ["claude-code", "codex", "cursor", "windsurf"])
 def test_all_tools_sets_wildcard_matcher(client):
     data = hook_example(client, all_tools=True)
     assert list(data["hooks"]) == ["PreToolUse"]

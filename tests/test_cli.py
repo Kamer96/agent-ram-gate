@@ -121,7 +121,15 @@ def test_acquire_explain_release_prune(cli, explicit_pid):
     assert json.loads(cli("prune", "--json").stdout) == {"removed": 0}
 
 
-@pytest.mark.parametrize("client, program", [("claude-code", "claude"), ("codex", "codex")])
+@pytest.mark.parametrize(
+    "client, program",
+    [
+        ("claude-code", "claude"),
+        ("codex", "codex"),
+        ("cursor", "cursor"),
+        ("windsurf", "windsurf"),
+    ],
+)
 def test_hooks_are_nonblocking_and_config_only(cli, client, program, tmp_path):
     data = json.loads(cli("hook", client).stdout)
     assert data["hooks"]["PreToolUse"][0]["matcher"] == "Bash"
@@ -156,6 +164,11 @@ def test_hook_subagents_all_tools_and_matcher_cli(cli):
 
     codex_all = json.loads(cli("hook", "codex", "--all-tools").stdout)
     assert codex_all["hooks"]["PreToolUse"][0]["matcher"] == ".*"
+
+    for client in ("cursor", "windsurf"):
+        custom_hook = json.loads(cli("hook", client, "--matcher", "Bash|Agent").stdout)
+        assert custom_hook["hooks"]["PreToolUse"][0]["matcher"] == "Bash|Agent"
+        assert not cli("hook", client, "--subagents", expected=1).stdout
 
     assert not cli("hook", "codex", "--subagents", expected=1).stdout
     assert not cli("hook", "claude-code", "--matcher", "Bash; echo pwn", expected=1).stdout

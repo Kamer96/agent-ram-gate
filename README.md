@@ -71,7 +71,7 @@ Override estimates or ceilings per command (`--est-gb`, `--max-used-gb`), via en
 
 ---
 
-## Hook Integration (Claude Code & OpenAI Codex CLI)
+## Hook Integration (Claude Code, OpenAI Codex CLI, Cursor & Windsurf)
 
 Generate ready-to-paste hook snippets or launch wrappers:
 
@@ -86,8 +86,10 @@ agent-ram-gate hook claude-code --subagents
 agent-ram-gate hook claude-code --all-tools
 agent-ram-gate hook claude-code --matcher "Bash|Agent|Task"
 
-# Queued CLI launch wrapper
+# Queued CLI launch wrappers
 agent-ram-gate hook codex --wrapper
+agent-ram-gate hook cursor --wrapper
+agent-ram-gate hook windsurf --wrapper
 ```
 
 Example `PreToolUse` + `SubagentStart` hook for Claude Code (`agent-ram-gate hook claude-code --subagents`; fast `check` prevents multi-minute hook timeouts while guarding parallel subagent launches):
