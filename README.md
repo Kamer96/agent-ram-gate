@@ -58,6 +58,8 @@ Run a fast, non-blocking check inside a hook (exits `0` if admitted, `2` if over
 agent-ram-gate check --profile cli_agent --quiet
 ```
 
+For unattended cleanup, see [periodic pruning with systemd or launchd](docs/periodic-prune.md).
+
 ---
 
 ## Built-in Profiles
