@@ -4,7 +4,7 @@ import json
 import os
 import time
 from concurrent.futures import ThreadPoolExecutor
-from dataclasses import replace
+from dataclasses import asdict, replace
 from types import SimpleNamespace
 from unittest.mock import patch
 
@@ -19,8 +19,10 @@ from agent_ram_gate import (
     gate,
     release,
 )
+from agent_ram_gate.cli import main
 from agent_ram_gate.lock import FileLock, pid_alive
 from agent_ram_gate.memory import MockMemoryBackend
+from agent_ram_gate.models import WaitEntry
 
 
 @pytest.fixture
@@ -82,6 +84,43 @@ def test_check_is_read_only_even_during_transaction(engine, tmp_path):
         with pytest.raises(TimeoutError, match="lock"):
             engine.acquire("light_subagent", timeout=0)
     assert not (tmp_path / "state.json").exists()
+
+
+@pytest.mark.parametrize("threshold", [12.5, 0])
+def test_explain_backfill_countdown_is_read_only(engine, tmp_path, capsys, threshold):
+    config = replace(engine.config, max_wait_boost_sec=threshold)
+    queue = [
+        asdict(WaitEntry("a", os.getpid(), "old", "cli_agent", 2.2, 970, 1010)),
+        asdict(WaitEntry("b", os.getpid(), "new", "cli_agent", 2.2, 998, 1010)),
+    ]
+    path = tmp_path / "state.json"
+    saved = json.dumps({"version": 1, "slots": [], "queue": queue}).encode()
+    path.write_bytes(saved)
+
+    with (
+        patch.object(GateConfig, "load", return_value=config),
+        patch("agent_ram_gate.gate.get_backend", return_value=engine.backend),
+        patch("time.time", return_value=1000),
+    ):
+        assert main(["explain"]) == 0
+        text = capsys.readouterr().out
+        assert main(["explain", "--json"]) == 0
+        report = json.loads(capsys.readouterr().out)
+        assert main(["status", "--json"]) == 0
+        status = json.loads(capsys.readouterr().out)
+
+    assert report["max_wait_boost_sec"] == threshold
+    remaining = [entry["boost_remaining_sec"] for entry in report["queue"]]
+    if threshold == 0:
+        assert remaining == [0, 0]
+        assert text.count("strict FIFO (0.00s)") == 2
+    else:
+        assert remaining == [0, 10.5]
+        assert "waiting 30.00s  |  backfill protection active (0.00s)" in text
+        assert "waiting 2.00s  |  backfill protection in 10.50s" in text
+    assert "max_wait_boost_sec" not in status
+    assert status["queue"] == queue
+    assert path.read_bytes() == saved
 
 
 def _wait_for_queue(engine, labels):

@@ -142,7 +142,11 @@ def _prometheus(report: ExplainReport) -> str:
     return "\n".join(lines)
 
 
-def _summary(report: ExplainReport, *, verbose: bool) -> str:
+def _boost_remaining(waited_sec: float, max_wait_boost_sec: float) -> float:
+    return max(0.0, max_wait_boost_sec - max(0.0, waited_sec))
+
+
+def _summary(report: ExplainReport, *, max_wait_boost_sec: float | None = None) -> str:
     mem = report.memory
     lines = [
         f"Memory ({mem.platform})  {report.used_gb:.2f} / {mem.total_gb:.2f} GiB used"
@@ -151,7 +155,7 @@ def _summary(report: ExplainReport, *, verbose: bool) -> str:
         f"  |  ramp-up +{report.reserved_gb:.2f} GiB  |  cap {report.cap_gb:.2f} GiB",
         f"Active slots {len(report.slots)}  |  FIFO queue {len(report.queue)}",
     ]
-    if verbose:
+    if max_wait_boost_sec is not None:
         if mem.physical_total_gb is not None and mem.physical_available_gb is not None:
             lines.append(
                 f"Physical  {mem.physical_total_gb:.2f} GiB total,"
@@ -171,9 +175,17 @@ def _summary(report: ExplainReport, *, verbose: bool) -> str:
                 f"  |  lease {slot.expires_at - report.as_of:.2f}s"
             )
         for pos, entry in enumerate(report.queue, 1):
+            waited = report.as_of - entry.queued_at
+            remaining = _boost_remaining(waited, max_wait_boost_sec)
+            if max_wait_boost_sec == 0:
+                protection = "strict FIFO (0.00s)"
+            elif remaining == 0:
+                protection = "backfill protection active (0.00s)"
+            else:
+                protection = f"backfill protection in {remaining:.2f}s"
             lines.append(
                 f"  #{pos}  PID {entry.pid}  {entry.label}  |  {entry.est_gb:g} GiB"
-                f"  |  waiting {report.as_of - entry.queued_at:.2f}s"
+                f"  |  waiting {waited:.2f}s  |  {protection}"
             )
         eta = report.next_expiry_sec
         lines.append(
@@ -324,12 +336,19 @@ def _dispatch(args: argparse.Namespace) -> int:
         if args.json and fmt is not None and fmt != "json":
             raise ValueError(f"--json cannot be combined with --format {fmt}")
         report = engine.explain(**request)
+        boost = engine.config.max_wait_boost_sec if action == "explain" else None
         if fmt == "prometheus":
             print(_prometheus(report))
         elif args.json or fmt == "json":
-            _json(asdict(report))
+            data = asdict(report)
+            if boost is not None:
+                data["max_wait_boost_sec"] = boost
+                for entry in data["queue"]:
+                    waited = report.as_of - entry["queued_at"]
+                    entry["boost_remaining_sec"] = _boost_remaining(waited, boost)
+            _json(data)
         else:
-            print(_summary(report, verbose=action == "explain"))
+            print(_summary(report, max_wait_boost_sec=boost))
         return 0
     if action == "check" or args.dry_run:
         d = engine.check(**request)
