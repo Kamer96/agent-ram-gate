@@ -41,9 +41,16 @@ Inspect live host memory pressure and queue state:
 ```bash
 agent-ram-gate status
 agent-ram-gate explain
+agent-ram-gate explain --json
 agent-ram-gate status --json
 agent-ram-gate status --format prometheus
 ```
+
+`explain` shows how long each queued job has waited and how soon it will
+prevent smaller jobs from passing it. In JSON, `queue[].boost_remaining_sec`
+counts down to zero at `max_wait_boost_sec` (30 seconds by default).
+Setting the threshold to zero means strict FIFO: protection is immediate.
+This timer is not an estimate of when the job will start.
 
 Run a memory-heavy agent or build command through the FIFO admission gate:
 
